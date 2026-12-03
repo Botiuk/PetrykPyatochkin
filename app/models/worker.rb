@@ -22,21 +22,23 @@ class Worker < ApplicationRecord
   default_scope { order(:last_name, :first_name, :middle_name, :date_of_birth) }
 
   def self.find_departments_managers
-    managers = DepartmentWorker.where(status: 'manager').pluck(:department_id, :worker_id)
-    managers.map do |element|
-      element[1] = Worker.where(id: element[1]).pluck(:last_name, :first_name, :middle_name).join(' ')
-    end
-    managers.to_h
+    managers = DepartmentWorker.includes(:worker).where(status: 'manager')
+                               .pluck(:department_id, :last_name, :first_name, :middle_name)
+    managers.to_h { |element| [element[0], element[1..3].join(' ')] }
   end
 
   def self.birthday
-    Worker.where('EXTRACT(month FROM date_of_birth) = ? AND EXTRACT(day FROM date_of_birth) = ?', Time.zone.today.month,
-                 Time.zone.today.day).where(date_of_fired: [nil, ''])
+    Worker.includes(worker_photo_attachment: :blob)
+          .where('EXTRACT(month FROM date_of_birth) = ? AND EXTRACT(day FROM date_of_birth) = ?', Time.zone.today.month,
+                 Time.zone.today.day)
+          .where(date_of_fired: [nil, ''])
   end
 
   def self.anniversary
-    Worker.where('EXTRACT(month FROM date_of_hired) = ? AND EXTRACT(day FROM date_of_hired) = ?', Time.zone.today.month,
-                 Time.zone.today.day).where(date_of_fired: [nil, '']).where.not(date_of_hired: Time.zone.today)
+    Worker.includes(worker_photo_attachment: :blob)
+          .where('EXTRACT(month FROM date_of_hired) = ? AND EXTRACT(day FROM date_of_hired) = ?', Time.zone.today.month,
+                 Time.zone.today.day)
+          .where(date_of_fired: [nil, '']).where.not(date_of_hired: Time.zone.today)
   end
 
   def active_worker?
